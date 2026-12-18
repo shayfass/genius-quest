@@ -130,14 +130,21 @@ function hebrewPool(topicId, diff){
 }
 function heQ(i){ const q = QUESTIONS[i]; return {lang:'he', id:i, q:q.q, correct:q.a[0], options:shuffle(q.a), fact:q.f, d:q.d, c:q.c}; }
 
+// בוחר שאלות בעברית בלי חזרות:
+// 1. קודם שאלות שעוד לא הופיעו – מהרמה המבוקשת, ואז מהרמות הקרובות (עדיפות לרמה קשה יותר)
+// 2. רק כשנגמרו כל השאלות החדשות בנושא – חוזרים, החל מאלה שהופיעו הכי מזמן
 function pickHebrew(topicId, diff, n, exclude=new Set()){
-  let pool = hebrewPool(topicId, diff).filter(i => !exclude.has(i));
-  let fresh = shuffle(pool.filter(i => !S.seen.includes(i)));
-  if(fresh.length < n){                                          // נגמרו שאלות חדשות – מתחילים סבב חוזר
-    S.seen = S.seen.filter(i => !pool.includes(i));
-    fresh = fresh.concat(shuffle(pool.filter(i => !fresh.includes(i))));
-  }
-  return fresh.slice(0, n);
+  const seenAt = new Map(S.seen.map((id, k) => [id, k]));
+  const dist = d => d === diff ? 0 : d > diff ? 2*(d-diff) - 1 : 2*(diff-d);   // diff, diff+1, diff-1, diff+2...
+  const cands = [];
+  QUESTIONS.forEach((q,i) => { if((topicId==='mix' || q.c===topicId) && !exclude.has(i)) cands.push(i); });
+  const unseen = shuffle(cands.filter(i => !seenAt.has(i))).sort((a,b) => dist(QUESTIONS[a].d) - dist(QUESTIONS[b].d));
+  const old = cands.filter(i => seenAt.has(i)).sort((a,b) => seenAt.get(a) - seenAt.get(b));
+  return unseen.concat(old).slice(0, n);
+}
+function markSeen(id){
+  const k = S.seen.indexOf(id); if(k >= 0) S.seen.splice(k, 1);
+  S.seen.push(id); save();
 }
 
 async function buildLevel(topicId, level){
@@ -149,9 +156,7 @@ async function buildLevel(topicId, level){
   let en = [];
   if(nEn){ show('loading'); en = await OTDB.fetch(nEn, t.otdb, Math.min(3, qd)); }
   const nHe = QPER - en.length;
-  let he = [];
-  for(let d = qd; d >= 1 && he.length < nHe; d--)      // אם חסרות שאלות ברמה הזו – משלימים מהרמה שמתחת
-    he = he.concat(pickHebrew(topicId, d, nHe - he.length, new Set(he)));
+  const he = pickHebrew(topicId, qd, nHe);
   return shuffle(he.map(heQ).concat(en)).slice(0, QPER);
 }
 
@@ -230,7 +235,7 @@ async function startLevel(topicId, level, jump=false){
 
 function startLightning(){
   SFX.click();
-  const qs = shuffle(QUESTIONS.map((_,i)=>i)).map(heQ);
+  const qs = pickHebrew('mix', 2, QUESTIONS.length).map(heQ);
   G = {mode:'lightning', qs, i:0, score:0, right:0, streak:0, results:[], usedLife:false, newBadges:[], end: Date.now()+60000};
   $('#lifelines').style.display = 'none';
   show('play'); nextQ();
@@ -258,6 +263,7 @@ function nextQ(){
   const q = G.qs[G.i];
   if(!q){ if(G.mode==='lightning'){ G.qs = G.qs.concat(shuffle(QUESTIONS.map((_,i)=>i)).map(heQ)); return nextQ(); } return; }
   G.answered = false;
+  if(G.mode === 'level' && q.lang === 'he') markSeen(q.id);
   const t = q.c ? topicById(q.c) : null;
   $('#hud-level').textContent = G.mode === 'lightning' ? '⚡ בזק' : G.jump ? '🚀 מבחן קפיצה' : (G.boss ? `👹 בוס ${G.level}` : `שלב ${G.level}`);
   $('#hud-score').textContent = G.score;
@@ -336,7 +342,6 @@ function answer(btn, opt){
   if(q.fact) fb.querySelector('.fact span').textContent = q.fact;
   fb.querySelector('button').onclick = () => { SFX.click(); if(last) finishLevel(); else { G.i++; nextQ(); } };
   fb.className = 'feedback';
-  if(q.lang === 'he' && q.id !== undefined && !S.seen.includes(q.id)) { S.seen.push(q.id); save(); }
   setTimeout(()=>fb.scrollIntoView({block:'nearest',behavior:'smooth'}), 50);
 }
 
