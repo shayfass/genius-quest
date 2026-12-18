@@ -128,7 +128,7 @@ function hebrewPool(topicId, diff){
   QUESTIONS.forEach((q,i) => { if((topicId==='mix' || q.c===topicId) && q.d===diff) idxs.push(i); });
   return idxs;
 }
-function heQ(i){ const q = QUESTIONS[i]; return {lang:'he', id:i, q:q.q, correct:q.a[0], options:shuffle(q.a), fact:q.f, d:q.d, c:q.c}; }
+function heQ(i){ const q = QUESTIONS[i]; return {lang:'he', id:i, q:q.q, correct:q.a[0], options:shuffle(q.a), fact:q.f, d:q.d, c:q.c, src:q.src}; }
 
 // בוחר שאלות בעברית בלי חזרות:
 // 1. קודם שאלות שעוד לא הופיעו – מהרמה המבוקשת, ואז מהרמות הקרובות (עדיפות לרמה קשה יותר)
@@ -270,7 +270,7 @@ function nextQ(){
   renderDots();
   $('#q-topic').textContent = t ? `${t.emoji} ${t.name}` : (q.cat ? `🌐 ${q.cat}` : '');
   $('#q-diff').textContent = DIFF_NAME[q.d] || '';
-  $('#q-src').textContent = q.lang === 'en' ? '🇬🇧 Open Trivia DB · ×1.5' : '';
+  $('#q-src').textContent = q.lang === 'en' ? '🇬🇧 Open Trivia DB · ×1.5' : q.src === 'otdb' ? '🌐 מתורגם מ-Open Trivia DB' : '';
   const qt = $('#q-text'); qt.textContent = q.q; qt.classList.toggle('ltr', q.lang==='en');
   const A = $('#answers'); A.innerHTML = ''; A.classList.toggle('ltr', q.lang==='en');
   const keys = q.lang==='en' ? ['A','B','C','D'] : ['א','ב','ג','ד'];
