@@ -37,9 +37,9 @@ const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const shuffle = a => { a = a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];} return a; };
 const topicById = id => TOPICS.find(t => t.id === id);
-const diffOf = (lvl) => lvl <= 3 ? 1 : lvl <= 6 ? 2 : 3;
+const diffOf = (lvl) => lvl <= 3 ? 1 : lvl <= 6 ? 2 : lvl <= 9 ? 3 : 4;
 const isBoss = lvl => lvl % 5 === 0;
-const DIFF_NAME = {1:'🟢 קל',2:'🟡 בינוני',3:'🔴 קשה'};
+const DIFF_NAME = {1:'🟢 קל',2:'🟡 בינוני',3:'🔴 קשה',4:'🟣 מומחה'};
 function rankOf(xp){ let r = RANKS[0], next = null; for(const k of RANKS){ if(xp >= k[0]) r = k; else { next = k; break; } } return {r, next}; }
 function show(id){ $$('.screen').forEach(s => s.classList.remove('active')); $('#screen-'+id).classList.add('active'); window.scrollTo(0,0); }
 let toastT; function toast(msg){ const t=$('#toast'); t.innerHTML=msg; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),2600); }
@@ -102,7 +102,7 @@ const OTDB = {
     if(!cats || !cats.length || n <= 0) return [];
     try{
       await this.ensureToken();
-      const dname = ['','easy','medium','hard'][diff];
+      const dname = ['','easy','medium','hard','hard'][diff];
       const cat = cats[Math.random()*cats.length|0];
       const base = `https://opentdb.com/api.php?amount=${n}&type=multiple&encode=url3986` + (cat===9?'':`&category=${cat}`) + (this.token?`&token=${this.token}`:'');
       let j = await this.get(base + `&difficulty=${dname}`);
@@ -144,12 +144,14 @@ async function buildLevel(topicId, level){
   const t = topicById(topicId), diff = diffOf(level);
   const boss = isBoss(level);
   const useEn = S.english && t.otdb.length > 0;
+  const qd = boss ? Math.min(4, diff+1) : diff;
   let nEn = useEn ? (boss ? 3 : 2) : 0;
   let en = [];
-  if(nEn){ show('loading'); en = await OTDB.fetch(nEn, t.otdb, boss ? Math.min(3, diff+1) : diff); }
+  if(nEn){ show('loading'); en = await OTDB.fetch(nEn, t.otdb, Math.min(3, qd)); }
   const nHe = QPER - en.length;
-  let he = pickHebrew(topicId, boss ? Math.min(3, diff+1) : diff, nHe);
-  if(he.length < nHe) he = he.concat(pickHebrew(topicId, diff, nHe - he.length, new Set(he)));
+  let he = [];
+  for(let d = qd; d >= 1 && he.length < nHe; d--)      // אם חסרות שאלות ברמה הזו – משלימים מהרמה שמתחת
+    he = he.concat(pickHebrew(topicId, d, nHe - he.length, new Set(he)));
   return shuffle(he.map(heQ).concat(en)).slice(0, QPER);
 }
 
@@ -199,8 +201,14 @@ function openMap(topicId){
     p.appendChild(n);
     if(l < top){ const c = document.createElement('div'); c.className = 'connector'; p.appendChild(c); }
   }
+  if(ts.level < 7){
+    const j = document.createElement('button'); j.className = 'btn primary jump';
+    j.innerHTML = '🚀 כבר יודע את הבסיס? מבחן קפיצה לרמה הקשה';
+    j.onclick = () => startLevel(topicId, 7, true);
+    p.appendChild(j);
+  }
   const tip = document.createElement('div'); tip.className = 'map-tip';
-  tip.textContent = `רמה ${DIFF_NAME[diffOf(ts.level)]} · כל 5 שלבים מחכה בוס 👹 · צריך 3 תשובות נכונות מתוך 5 כדי לעבור`;
+  tip.textContent = `רמה ${DIFF_NAME[diffOf(ts.level)]} · משלב 10: רמת מומחה 🟣 · כל 5 שלבים מחכה בוס 👹 · צריך 3 מתוך 5 כדי לעבור`;
   p.appendChild(tip);
   show('map');
   setTimeout(()=>{ const c = p.querySelector('.current'); if(c) c.scrollIntoView({block:'center',behavior:'smooth'}); }, 100);
@@ -209,10 +217,10 @@ function openMap(topicId){
 /* ================= משחק ================= */
 let G = null, timerI = null;
 
-async function startLevel(topicId, level){
+async function startLevel(topicId, level, jump=false){
   SFX.click();
   const qs = await buildLevel(topicId, level);
-  G = {mode:'level', topicId, level, boss:isBoss(level), qs, i:0, score:0, right:0, streak:0, results:[], usedLife:false, newBadges:[]};
+  G = {mode:'level', topicId, level, jump, boss:isBoss(level), qs, i:0, score:0, right:0, streak:0, results:[], usedLife:false, newBadges:[]};
   if(!(S.topics[topicId].played)) { S.topics[topicId].played = true; }
   const played = Object.values(S.topics).filter(x=>x.played).length;
   if(played >= 5) award('explorer');
@@ -251,7 +259,7 @@ function nextQ(){
   if(!q){ if(G.mode==='lightning'){ G.qs = G.qs.concat(shuffle(QUESTIONS.map((_,i)=>i)).map(heQ)); return nextQ(); } return; }
   G.answered = false;
   const t = q.c ? topicById(q.c) : null;
-  $('#hud-level').textContent = G.mode === 'lightning' ? '⚡ בזק' : (G.boss ? `👹 בוס ${G.level}` : `שלב ${G.level}`);
+  $('#hud-level').textContent = G.mode === 'lightning' ? '⚡ בזק' : G.jump ? '🚀 מבחן קפיצה' : (G.boss ? `👹 בוס ${G.level}` : `שלב ${G.level}`);
   $('#hud-score').textContent = G.score;
   renderDots();
   $('#q-topic').textContent = t ? `${t.emoji} ${t.name}` : (q.cat ? `🌐 ${q.cat}` : '');
@@ -380,13 +388,14 @@ function renderBadges(){
 /* ================= סוף שלב ================= */
 function finishLevel(){
   clearInterval(timerI);
-  const ts = topicState(G.topicId), r = G.right, pass = r >= 3;
+  const ts = topicState(G.topicId), r = G.right, pass = G.jump ? r >= 4 : r >= 3;
   const stars = r >= 5 ? 3 : r >= 4 ? 2 : r >= 3 ? 1 : 0;
   let xp = G.score;
   if(pass){
     xp += G.boss ? 100 : 25;
     ts.stars[G.level] = Math.max(ts.stars[G.level]||0, stars);
-    if(G.level === ts.level) ts.level++;
+    if(G.jump) ts.level = Math.max(ts.level, G.level + 1);
+    else if(G.level === ts.level) ts.level++;
     award('first');
     if(r === 5) award('perfect');
     if(r === 5 && !G.usedLife) award('nohelp');
@@ -397,14 +406,14 @@ function finishLevel(){
   }
   const before = rankOf(S.xp).r; S.xp += xp; const after = rankOf(S.xp).r; save();
   $('#res-emoji').textContent = pass ? (G.boss ? '🏆' : stars===3 ? '🤩' : '😄') : '💪';
-  $('#res-title').textContent = pass ? (G.boss ? 'ניצחת את הבוס!' : `שלב ${G.level} הושלם!`) : 'כמעט! עוד ניסיון?';
+  $('#res-title').textContent = pass ? (G.jump ? 'קפצת לרמה הקשה! 🚀' : G.boss ? 'ניצחת את הבוס!' : `שלב ${G.level} הושלם!`) : 'כמעט! עוד ניסיון?';
   $('#res-stars').innerHTML = [0,1,2].map(k => `<span>${k < stars ? '⭐' : '☆'}</span>`).join('');
-  $('#res-text').textContent = `ענית נכון על ${r} מתוך ${G.qs.length}` + (pass ? '' : ' – צריך לפחות 3 כדי לעבור.');
+  $('#res-text').textContent = `ענית נכון על ${r} מתוך ${G.qs.length}` + (pass ? '' : (G.jump ? ' – במבחן קפיצה צריך לפחות 4.' : ' – צריך לפחות 3 כדי לעבור.'));
   $('#res-xp').textContent = `+${xp} נקודות` + (after !== before ? `  ·  דרגה חדשה: ${after[1]}!` : '');
   $('#res-badges').innerHTML = G.newBadges.map(b => `<span class="new-badge">${b.e} ${b.n}</span>`).join('');
   const nextLvl = pass ? G.level + 1 : G.level;
   $('#res-next').textContent = pass ? (isBoss(nextLvl) ? `לשלב הבוס 👹` : `לשלב ${nextLvl} ←`) : 'נסה שוב 🔁';
-  $('#res-next').onclick = () => startLevel(G.topicId, Math.min(nextLvl, ts.level));
+  $('#res-next').onclick = () => G.jump && !pass ? startLevel(G.topicId, 7, true) : startLevel(G.topicId, Math.min(nextLvl, ts.level));
   $('#res-map').textContent = 'למפה';
   $('#res-map').onclick = () => openMap(G.topicId);
   show('result');

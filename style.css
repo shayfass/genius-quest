@@ -153,3 +153,4 @@ input#in-name:focus{border-color:var(--pri)}
 footer{position:relative;z-index:1;text-align:center;font-size:.75rem;color:var(--mut);padding:10px}
 footer a{color:var(--mut)}
 @media (max-width:480px){#q-text{font-size:1.15rem}.ans{font-size:1rem;padding:12px}h1{font-size:1.9rem}}
+.btn.jump{margin:18px 0 4px;font-size:1rem}
