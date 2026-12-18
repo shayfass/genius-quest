@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>מסע הגאונים – חידון ידע כללי</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stars-bg"></div>
+<canvas id="confetti"></canvas>
+
+<main id="app">
+
+  <!-- הרשמה -->
+  <section id="screen-onboard" class="screen">
+    <div class="card center">
+      <div class="big-emoji bounce">🧠</div>
+      <h1>מסע הגאונים</h1>
+      <p class="sub">חידון ידע כללי שמתקשה ככל שאתה מתקדם. מוכן?</p>
+      <label class="lbl">איך קוראים לך?</label>
+      <input id="in-name" maxlength="14" placeholder="השם שלך" autocomplete="off">
+      <label class="lbl">בחר דמות</label>
+      <div id="avatar-pick" class="avatar-grid"></div>
+      <button id="btn-start" class="btn primary big">יוצאים לדרך! 🚀</button>
+    </div>
+  </section>
+
+  <!-- בית -->
+  <section id="screen-home" class="screen">
+    <header class="profile card">
+      <div class="avatar" id="p-avatar"></div>
+      <div class="pinfo">
+        <div class="pname" id="p-name"></div>
+        <div class="rank" id="p-rank"></div>
+        <div class="xpbar"><div id="p-xpfill"></div></div>
+        <div class="xptext" id="p-xptext"></div>
+      </div>
+      <div class="lifelines-mini" id="p-lifelines"></div>
+    </header>
+
+    <div class="menu">
+      <button class="btn mode" data-go="topics"><span class="m-emoji">🗺️</span><span><b>מסע לפי נושא</b><small>בוחרים נושא ומטפסים שלב אחרי שלב</small></span></button>
+      <button class="btn mode" id="btn-lightning"><span class="m-emoji">⚡</span><span><b>סיבוב בזק</b><small>60 שניות. כמה תספיק? <em id="lightning-best"></em></small></span></button>
+      <button class="btn mode" data-go="badges"><span class="m-emoji">🏆</span><span><b>הישגים</b><small id="badge-count"></small></span></button>
+    </div>
+
+    <div class="card settings">
+      <label class="toggle"><input type="checkbox" id="tg-english"><span class="slider"></span>
+        <span>🇬🇧 שאלות גם באנגלית מ-Open Trivia DB <small>(אינסוף שאלות + בונוס ×1.5 נקודות)</small></span></label>
+      <label class="toggle"><input type="checkbox" id="tg-sound"><span class="slider"></span><span>🔊 צלילים</span></label>
+      <button class="link" id="btn-reset">איפוס התקדמות</button>
+    </div>
+  </section>
+
+  <!-- נושאים -->
+  <section id="screen-topics" class="screen">
+    <div class="topbar"><button class="btn back" data-go="home">→ חזרה</button><h2>באיזה נושא החידון יתמקד?</h2></div>
+    <div id="topic-grid" class="topic-grid"></div>
+  </section>
+
+  <!-- מפת שלבים -->
+  <section id="screen-map" class="screen">
+    <div class="topbar"><button class="btn back" data-go="topics">→ נושאים</button><h2 id="map-title"></h2></div>
+    <div id="map-path" class="map-path"></div>
+  </section>
+
+  <!-- משחק -->
+  <section id="screen-play" class="screen">
+    <div class="hud">
+      <button class="btn back small" id="btn-quit">✕</button>
+      <div class="hud-level" id="hud-level"></div>
+      <div class="hud-dots" id="hud-dots"></div>
+      <div class="hud-score">⭐ <span id="hud-score">0</span></div>
+    </div>
+    <div class="timer"><div id="timer-fill"></div><span id="timer-num"></span></div>
+    <div id="combo" class="combo"></div>
+
+    <div class="card qcard" id="qcard">
+      <div class="qmeta"><span id="q-topic"></span><span id="q-diff"></span><span id="q-src"></span></div>
+      <h3 id="q-text"></h3>
+      <div id="answers" class="answers"></div>
+      <div id="feedback" class="feedback hidden"></div>
+    </div>
+
+    <div class="lifelines" id="lifelines">
+      <button class="btn life" data-life="fifty">✂️ 50:50 <i></i></button>
+      <button class="btn life" data-life="time">⏳ +15 שנ' <i></i></button>
+      <button class="btn life" data-life="skip">🔄 החלף <i></i></button>
+    </div>
+  </section>
+
+  <!-- טעינה -->
+  <section id="screen-loading" class="screen">
+    <div class="card center"><div class="big-emoji spin">🌀</div><p>מכין שאלות...</p></div>
+  </section>
+
+  <!-- תוצאה -->
+  <section id="screen-result" class="screen">
+    <div class="card center">
+      <div class="big-emoji" id="res-emoji"></div>
+      <h2 id="res-title"></h2>
+      <div class="res-stars" id="res-stars"></div>
+      <p id="res-text" class="sub"></p>
+      <div class="res-xp" id="res-xp"></div>
+      <div id="res-badges"></div>
+      <div class="row">
+        <button class="btn primary big" id="res-next"></button>
+        <button class="btn" id="res-map">למפה</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- הישגים -->
+  <section id="screen-badges" class="screen">
+    <div class="topbar"><button class="btn back" data-go="home">→ חזרה</button><h2>🏆 ההישגים שלי</h2></div>
+    <div class="card stats" id="stats"></div>
+    <div id="badge-grid" class="badge-grid"></div>
+  </section>
+</main>
+
+<div id="toast" class="toast"></div>
+<footer>שאלות באנגלית: <a href="https://opentdb.com" target="_blank" rel="noopener">Open Trivia DB</a> (CC BY-SA 4.0)</footer>
+
+<script src="questions.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
